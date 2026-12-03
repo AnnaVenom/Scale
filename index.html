@@ -79,7 +79,7 @@ input,select{width:100%;font:16px Onest,system-ui,sans-serif;padding:10px 12px;b
     <div class="status"><span class="dot" id="dot"></span><span id="status">Не подключены</span></div>
   </div>
 
-  <div class="readout"><div class="weight" id="weight">—<small>кг</small></div></div>
+  <div class="readout"><div class="weight" id="weight">—<small>кг</small></div><div class="note" id="rawNote" style="margin-top:6px"></div></div>
   <p class="hint" id="hint">Встань на весы босиком, чтобы они проснулись, и нажми «Подключиться».</p>
   <button class="primary" id="connect">Подключиться</button>
   <button class="ghost" id="connectAll" style="width:100%;margin-top:8px">Запасной поиск</button>
@@ -100,6 +100,11 @@ input,select{width:100%;font:16px Onest,system-ui,sans-serif;padding:10px 12px;b
       <div><label for="a">Возраст</label><input id="a" type="number" inputmode="numeric"></div>
       <div><label for="s">Пол</label><select id="s"><option value="f">Женский</option><option value="m">Мужской</option></select></div>
     </div>
+    <div class="row" style="grid-template-columns:1fr 1fr">
+      <div><label for="wo">Поправка веса, кг</label><input id="wo" type="number" step="0.1" inputmode="decimal"></div>
+      <div><label for="kf">Множитель импеданса</label><input id="kf" type="number" step="0.001" inputmode="decimal"></div>
+    </div>
+    <p class="note">Поправки приводят домашние весы к Таните (сверка в один день). Вес в истории и в отправке — с поправкой.</p>
     <p class="note">Замеры Таниты для калибровки. Сопротивление ног это сумма строк RL и LL в отчёте (50 kHz), безжировая масса это «Netučná hmota».</p>
     <div class="tablewrap"><table class="cal" id="cal"></table></div>
     <div class="row" style="grid-template-columns:1.3fr 1fr 1fr 1fr 1fr">
@@ -117,14 +122,15 @@ input,select{width:100%;font:16px Onest,system-ui,sans-serif;padding:10px 12px;b
 <script>
 const SVC = 0xfff0, NOTIFY = 0xfff4, WRITE = 0xfff3;
 const KEY = 'koogeek-s1-v1';
-const DEFAULT = { profile:{h:170,a:30,s:'f'}, tanita:[], history:[] };
+const DEFAULT = { profile:{h:170,a:30,s:'f',wo:0,kf:1}, tanita:[], history:[] };
+const prof = ()=>Object.assign({wo:0,kf:1}, state.profile);
 let state = load();
 /* One-time private setup via URL hash (never sent to the server) */
 try{
   if(location.hash.startsWith('#setup=')){
     const b64 = location.hash.slice(7).replace(/-/g,'+').replace(/_/g,'/');
     const data = JSON.parse(decodeURIComponent(escape(atob(b64))));
-    if(data.profile) state.profile = data.profile;
+    if(data.profile) state.profile = Object.assign({wo:0,kf:1}, data.profile);
     if(Array.isArray(data.tanita)) state.tanita = data.tanita;
     persist();
     history.replaceState(null,'',location.pathname);
@@ -142,7 +148,12 @@ const $ = id => document.getElementById(id);
 const fmt = (x,n=1) => x.toLocaleString('ru-RU',{minimumFractionDigits:n,maximumFractionDigits:n});
 
 function setStatus(text, kind){ $('status').textContent = text; $('dot').className = 'dot' + (kind ? ' '+kind : ''); }
-function showWeight(w){ $('weight').innerHTML = (w==null ? '—' : fmt(w)) + '<small>кг</small>'; }
+function showWeight(rawW, final){
+  if(rawW==null){ $('weight').innerHTML='—<small>кг</small>'; return; }
+  const wo = +prof().wo||0, w = Math.round((rawW+wo)*10)/10;
+  $('weight').innerHTML = fmt(w) + '<small>кг</small>';
+  $('rawNote').textContent = wo ? `на весах ${fmt(rawW)} кг, с поправкой ${wo>0?'+':'−'}${fmt(Math.abs(wo))}` : '';
+}
 
 /* Calibration: FFM = a * H²/R + b * W (least squares over Tanita reports) */
 function fit(){
@@ -159,15 +170,21 @@ function fit(){
     if(sxx>0){ const k=sxy/sxx; vf={k, m:my-k*mx}; }
   }
   const err = Math.sqrt(pts.reduce((s,p)=>s+(a*H*H/p.r+b*p.w-p.f)**2,0)/pts.length);
-  return {a,b,vf,err,n:pts.length};
+  /* anchor: shift so the formula matches the latest Tanita report exactly */
+  const last = pts.slice().sort((x,y)=>String(x.d).localeCompare(String(y.d))).at(-1);
+  const anchor = last.f - (a*H*H/last.r + b*last.w);
+  return {a,b,vf,err,anchor,n:pts.length,last:last.d};
 }
 
-function compute(w, imp){
-  const {h,a,s} = state.profile, out = {w, imp, bmi: w/((h/100)**2)};
+/* w, imp: raw values from the scale. Corrections (wo, kf) bring them to Tanita's level. */
+function compute(rawW, rawImp){
+  const {h,a,s,wo,kf} = prof();
+  const w = Math.round((rawW + (+wo||0))*10)/10, imp = rawImp>0 ? rawImp*(+kf||1) : 0;
+  const out = {w, rawW, imp, rawImp, bmi: w/((h/100)**2)};
   out.bmr = 10*w + 6.25*h - 5*a + (s==='m' ? 5 : -161);
   const c = fit();
   if(c && imp>200 && imp<2200){
-    const ffm = c.a*h*h/imp + c.b*w;
+    const ffm = c.a*h*h/imp + c.b*w + c.anchor;
     out.ffm = ffm; out.fatKg = w - ffm; out.fat = (1 - ffm/w)*100;
     out.muscle = ffm*0.948; out.water = ffm*0.732/w*100;
     if(c.vf) out.vf = c.vf.k*w + c.vf.m;
@@ -211,7 +228,7 @@ function renderHistory(){
   if(!h.length){ ul.innerHTML = '<li class="empty">Здесь появятся твои замеры.</li>'; return; }
   ul.innerHTML = h.slice().reverse().map((e,i)=>{
     const idx = h.length-1-i, r = compute(e.w,e.imp), dt = new Date(e.t);
-    return `<li><span><span class="date">${dt.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}, ${dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span><br>${fmt(e.w)} кг</span><span>${r.fat!=null?fmt(r.fat)+' % жира':'без состава'}</span><button class="x" aria-label="Удалить замер" data-i="${idx}">×</button></li>`;
+    return `<li><span><span class="date">${dt.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}, ${dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span><br>${fmt(r.w)} кг</span><span>${r.fat!=null?fmt(r.fat)+' % жира':'без состава'}</span><button class="x" aria-label="Удалить замер" data-i="${idx}">×</button></li>`;
   }).join('');
   ul.querySelectorAll('.x').forEach(b=>b.onclick=()=>{
     if(b.dataset.armed){ state.history.splice(+b.dataset.i,1); persist(); renderHistory(); return; }
@@ -222,16 +239,18 @@ function renderHistory(){
 }
 
 function renderSettings(){
-  $('h').value = state.profile.h; $('a').value = state.profile.a; $('s').value = state.profile.s;
+  const P = prof(); $('h').value = P.h; $('a').value = P.a; $('s').value = P.s; $('wo').value = P.wo; $('kf').value = P.kf;
   $('cal').innerHTML = '<tr><th>Дата</th><th>Вес</th><th>RL+LL</th><th>Безжир.</th><th>Висц.</th><th></th></tr>' +
     state.tanita.map((p,i)=>`<tr><td>${new Date(p.d).toLocaleDateString('ru-RU')}</td><td>${fmt(p.w)}</td><td>${p.r}</td><td>${fmt(p.f)}</td><td>${p.v??''}</td><td><button class="x ghost" data-i="${i}" aria-label="Удалить замер Таниты">×</button></td></tr>`).join('');
   $('cal').querySelectorAll('button').forEach(b=>b.onclick=()=>{ state.tanita.splice(+b.dataset.i,1); persist(); renderSettings(); });
   const c = fit();
-  $('fitNote').textContent = c ? `Калибровка по ${c.n} замерам, средняя ошибка безжировой массы ±${fmt(c.err)} кг.` : 'Для калибровки нужно минимум 2 замера Таниты.';
+  $('fitNote').textContent = c ? `Калибровка по ${c.n} замерам, средняя ошибка безжировой массы ±${fmt(c.err)} кг, привязка к Таните ${new Date(c.last).toLocaleDateString('ru-RU')} (${c.anchor>=0?'+':'−'}${fmt(Math.abs(c.anchor),2)} кг).` : 'Для калибровки нужно минимум 2 замера Таниты.';
 }
 
-['h','a','s'].forEach(id=>$(id).addEventListener('change',()=>{
-  state.profile = {h:+$('h').value||163, a:+$('a').value||34, s:$('s').value};
+['h','a','s','wo','kf'].forEach(id=>$(id).addEventListener('change',()=>{
+  const kf = parseFloat(String($('kf').value).replace(',','.'));
+  const wo = parseFloat(String($('wo').value).replace(',','.'));
+  state.profile = {h:+$('h').value||163, a:+$('a').value||35, s:$('s').value, wo: isFinite(wo)?wo:0, kf: kf>0.5&&kf<1.5?kf:1};
   persist(); renderSettings(); renderHistory();
   if(state.history.length){ const e=state.history.at(-1), p=state.history.at(-2); renderMetrics(compute(e.w,e.imp), p?compute(p.w,p.imp):null); }
 }));
@@ -265,6 +284,10 @@ async function onPacket(ev){
     const r = parseWeight(b); if(!r) return;
     showWeight(r.w);
     if(Date.now()-lastSaved < 10000) return;
+    const last = state.history.at(-1);
+    if(last && Date.now()-last.t < 180000 && Math.abs(last.w-r.w) < 0.05 && Math.abs((last.imp||0)-r.imp) < 3){
+      $('hint').textContent='Этот замер уже сохранён. Можно сходить с весов.'; lastSaved = Date.now(); return;
+    }
     lastSaved = Date.now();
     const prev = state.history.at(-1);
     state.history.push({t:Date.now(), w:r.w, imp:r.imp}); persist();
@@ -276,7 +299,7 @@ async function onPacket(ev){
 let step = '';
 let pickAll = false;
 async function connect(){
-  if(!navigator.bluetooth){ $('hint').innerHTML='<span class="err">Этот браузер не умеет Bluetooth. Открой страницу в приложении Bluefy.</span>'; return; }
+  if(!navigator.bluetooth){ $('hint').innerHTML='<span class="err">Этот браузер не умеет Bluetooth. Открой страницу в приложении BLE Link.</span>'; return; }
   $('connect').disabled = true;
   const unlock = setTimeout(()=>{ $('connect').disabled=false; }, 15000);
   $('hint').textContent = 'Ищу весы… Стой на них, чтобы экран весов горел.';
@@ -331,9 +354,10 @@ function exportText(){
     const pad = n=>String(n).padStart(2,'0');
     const ds = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     const f = (x,n=1)=> x==null ? '' : x.toFixed(n);
-    return [ds, f(e.w), e.imp||'', f(r.fat), f(r.fatKg), f(r.muscle), f(r.water), f(r.vf,0), f(r.bmi), f(r.bmr,0)].join(';');
+    return [ds, f(r.w), f(e.w), e.imp||'', f(r.fat), f(r.fatKg), f(r.muscle), f(r.water), f(r.vf,0), f(r.bmi), f(r.bmr,0)].join(';');
   });
-  return `Весы Koogeek S1, профиль: ${p.h} см, ${p.a} лет, ${p.s==='f'?'ж':'м'}\nдата;вес;импеданс;жир%;жир кг;мышцы кг;вода%;висц;ИМТ;обмен ккал\n` + rows.join('\n');
+  const P = prof();
+  return `Весы Koogeek S1, профиль: ${P.h} см, ${P.a} лет, ${P.s==='f'?'ж':'м'}; поправки: вес ${P.wo>=0?'+':''}${P.wo} кг, импеданс ×${P.kf}\nдата;вес (с поправкой);вес весов;импеданс весов;жир%;жир кг;мышцы кг;вода%;висц;ИМТ;обмен ккал\n` + rows.join('\n');
 }
 $('export').onclick = async ()=>{
   if(!state.history.length){ $('exportNote').textContent='История пока пустая.'; $('exportNote').hidden=false; return; }
