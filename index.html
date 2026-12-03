@@ -363,6 +363,13 @@ $('export').onclick = async ()=>{
   if(!state.history.length){ $('exportNote').textContent='История пока пустая.'; $('exportNote').hidden=false; return; }
   const text = exportText();
   $('exportBox').value = text;
+  /* Prefer sharing a .txt file: "Save to Files" → Dropbox/Health arc, Claude reads it there */
+  try{
+    const d = new Date(), pad = n=>String(n).padStart(2,'0');
+    const name = `scale-log-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.txt`;
+    const file = new File([text], name, {type:'text/plain'});
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:name}); return; }
+  }catch(e){ if(e && e.name==='AbortError') return; }
   try{ if(navigator.share){ await navigator.share({title:'История весов', text}); return; } }catch(e){ if(e && e.name==='AbortError') return; }
   try{ await navigator.clipboard.writeText(text); $('exportNote').textContent='Скопировано. Вставь в чат.'; $('exportNote').hidden=false; return; }catch(e){}
   $('exportNote').textContent='Выдели текст ниже, скопируй и вставь в чат.'; $('exportNote').hidden=false;
