@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#8E3B5E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Тренировки мамы</title>
+<style>
+  :root{
+    --bg:#F4EFE9; --card:#FFFFFF; --ink:#2B2521; --muted:#8A8079;
+    --accent:#8E3B5E; --accent-dark:#6E2A47; --accent-soft:#F3E3EA;
+    --line:#E8E0D8; --good:#3F7A54; --good-soft:#E4F0E8; --warn:#B4552B;
+    --warn-soft:#FBEDE4; --radius:16px; --tap:52px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    font-size:17px;line-height:1.45;padding-bottom:88px;-webkit-text-size-adjust:100%;}
+  .wrap{max-width:520px;margin:0 auto;padding:0 14px;}
+
+  header{background:var(--accent);color:#fff;padding:calc(16px + env(safe-area-inset-top,0px)) 14px 14px;border-radius:0 0 22px 22px;}
+  header .inner{max-width:520px;margin:0 auto;}
+  h1{font-family:Georgia,"Noto Serif",serif;font-size:26px;font-weight:700;margin:0;}
+  header p{margin:4px 0 0;opacity:.9;font-size:14px;}
+  .stats{display:flex;gap:8px;margin-top:12px;}
+  .stat{flex:1;background:rgba(255,255,255,.15);border-radius:12px;padding:8px 10px;}
+  .stat b{display:block;font-size:20px;font-family:Georgia,serif;}
+  .stat span{font-size:12px;opacity:.9;}
+  .sync{margin-top:10px;background:rgba(255,255,255,.95);color:var(--ink);border-radius:12px;padding:9px 12px;
+    font-size:14px;display:flex;align-items:center;gap:8px;}
+  .sync .dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--good);}
+  .sync.wait .dot{background:#D49A2A;}
+  .sync.err .dot{background:var(--warn);}
+  .sync button{margin-left:auto;border:none;background:var(--accent-soft);color:var(--accent-dark);
+    font-weight:700;font-size:13px;border-radius:9px;padding:6px 10px;font-family:inherit;}
+
+  .tabs{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:5px;padding:10px 0 8px;}
+  .tab{flex:1;text-align:center;padding:10px 2px;border-radius:11px;background:var(--card);border:1.5px solid var(--line);
+    font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;}
+  .tab.on{background:var(--accent);color:#fff;border-color:var(--accent);}
+  section{display:none;padding-top:4px;}
+  section.on{display:block;}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin:0 0 12px;}
+  .card h2{margin:0 0 2px;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .card.skipped{opacity:.55;}
+  .card.skipped .setrow,.card.skipped .mrow{display:none;}
+  .chip{background:var(--accent-soft);color:var(--accent-dark);font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap;}
+  .chip.opt{background:#EFEAE4;color:var(--muted);}
+  .chip.new{background:var(--good-soft);color:var(--good);}
+  .hint{font-size:13px;color:var(--muted);margin:2px 0 6px;}
+  .hint b{color:var(--ink);font-weight:600;}
+  .tip{font-size:13px;background:var(--warn-soft);color:#6A3A1E;border-radius:10px;padding:7px 10px;margin:6px 0;}
+  .exbtns{display:flex;gap:6px;margin-left:auto;}
+  .ib{text-decoration:none;background:#fff;border:1.5px solid var(--line);color:var(--ink);min-width:38px;height:38px;border-radius:11px;
+    display:inline-flex;align-items:center;justify-content:center;font-size:14px;padding:0 8px;font-family:inherit;cursor:pointer;}
+  .ib.vid{border-color:var(--accent);color:var(--accent);}
+  .ib.skip.on{background:var(--ink);color:#fff;border-color:var(--ink);}
+
+  .setrow{display:flex;align-items:center;gap:8px;margin:7px 0;}
+  .setnum{width:26px;height:26px;flex:none;border-radius:50%;background:var(--accent-soft);color:var(--accent-dark);
+    display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;}
+  .field{flex:1;display:flex;align-items:center;gap:5px;}
+  .field label{font-size:12px;color:var(--muted);min-width:34px;}
+  input[type=text],input[type=number],input[type=date],input[type=url],textarea,select{
+    width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:11px;padding:8px 11px;font-size:17px;
+    font-family:inherit;color:var(--ink);background:#fff;}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);}
+  input.miss{border-color:var(--warn);background:var(--warn-soft);}
+  textarea{min-height:70px;resize:vertical;}
+  .addset{background:none;border:none;color:var(--accent);font-weight:700;font-size:14px;padding:4px 0;font-family:inherit;cursor:pointer;}
+
+  .mrow{display:flex;gap:8px;align-items:center;margin-top:9px;}
+  .mrow input.mnote{flex:1;min-height:44px;font-size:15px;}
+  .photobtn{flex:none;width:46px;height:46px;border:1.5px solid var(--line);border-radius:11px;display:flex;align-items:center;
+    justify-content:center;font-size:20px;cursor:pointer;background:#fff;}
+  .thumb img{max-width:120px;max-height:120px;border-radius:11px;border:1px solid var(--line);display:block;cursor:pointer;margin-top:8px;}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;}
+  .thumbs img{width:80px;height:80px;object-fit:cover;border-radius:10px;border:1px solid var(--line);}
+
+  .btn{display:block;width:100%;min-height:var(--tap);border:none;border-radius:14px;font-size:16px;font-weight:700;
+    font-family:inherit;cursor:pointer;margin-top:6px;}
+  .btn.primary{background:var(--accent);color:#fff;}
+  .btn.ghost{background:#fff;border:1.5px solid var(--line);color:var(--ink);}
+  .btn.good{background:var(--good);color:#fff;}
+  .btn.small{min-height:42px;font-size:14px;}
+
+  .seg{display:flex;gap:6px;background:#EFEAE4;padding:5px;border-radius:13px;margin-bottom:12px;}
+  .seg button{flex:1;border:none;background:transparent;padding:10px;border-radius:9px;font-size:15px;font-weight:700;
+    font-family:inherit;color:var(--muted);cursor:pointer;}
+  .seg button.on{background:#fff;color:var(--accent-dark);box-shadow:0 1px 3px rgba(0,0,0,.08);}
+  .feel{display:flex;gap:6px;}
+  .feel button{flex:1;font-size:24px;padding:8px 0;border-radius:11px;border:1.5px solid var(--line);background:#fff;cursor:pointer;}
+  .feel button.on{border-color:var(--accent);background:var(--accent-soft);}
+  .check{display:flex;align-items:center;gap:10px;font-size:16px;margin-top:10px;}
+  .check input{width:24px;height:24px;accent-color:var(--accent);}
+
+  .row2{display:flex;gap:10px;}
+  .row2>div{flex:1;}
+  .lbl{font-size:13px;color:var(--muted);margin:0 0 4px;font-weight:600;}
+
+  .hist{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;}
+  .hist .top{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;}
+  .badge.gym{background:var(--accent-soft);color:var(--accent-dark);}
+  .badge.tread{background:var(--good-soft);color:var(--good);}
+  .badge.walk{background:#EAF0F5;color:#3B6484;}
+  .badge.meas{background:#F0EAF5;color:#6B4A84;}
+  .hist .date{font-size:13px;color:var(--muted);}
+  .hist .st{font-size:12px;color:var(--muted);margin-left:auto;}
+  .hist .del{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:0 4px;}
+  .hist .body{font-size:14px;}
+  .hist .body div{padding:2px 0;}
+  .mnm{color:var(--muted);font-style:italic;}
+  .dl{font-weight:700;font-size:13px;}
+  .dl.good{color:var(--good);} .dl.bad{color:var(--warn);} .dl.flat{color:var(--muted);}
+  .empty{text-align:center;color:var(--muted);padding:30px 10px;font-size:15px;}
+  .note{font-size:13px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;}
+
+  details.safety{background:var(--warn-soft);border:1.5px solid #EAC9B6;border-radius:var(--radius);padding:12px 14px;margin:0 0 12px;}
+  details.safety summary{font-weight:800;cursor:pointer;font-size:15px;color:#8A3D18;list-style:none;}
+  details.safety summary::-webkit-details-marker{display:none;}
+  details.safety ul{margin:10px 0 2px;padding-left:18px;}
+  details.safety li{font-size:14px;margin:7px 0;color:#5C4633;}
+  details.safety li b{color:#7A3312;}
+  details.help{margin-top:8px;}
+  details.help summary{font-weight:700;cursor:pointer;padding:6px 0;}
+  details.help p{font-size:14px;color:var(--muted);margin:4px 0;}
+
+  .saved{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;
+    padding:12px 20px;border-radius:30px;font-size:15px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:50;
+    box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw;text-align:center;}
+  .saved.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .foot{text-align:center;font-size:12px;color:var(--muted);padding:16px 0 8px;}
+  .divlbl{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:16px 0 8px;}
+  .hidrow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:15px;}
+  .hidrow span{flex:1;}
+  #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:100;padding:16px;}
+  #lightbox img{max-width:100%;max-height:100%;border-radius:8px;}
+
+  dialog{border:none;border-radius:18px;padding:18px;max-width:420px;width:calc(100% - 32px);}
+  dialog::backdrop{background:rgba(0,0,0,.45);}
+  dialog h3{margin:0 0 10px;font-size:18px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="inner">
+    <h1>Тренировки мамы 💪</h1>
+    <p>Зал 1×/нед · дорожка и ходьба</p>
+    <div class="stats">
+      <div class="stat"><b id="stGym">0</b><span>тренировок в зале</span></div>
+      <div class="stat"><b id="stCardio">0</b><span>кардио / ходьба</span></div>
+    </div>
+    <div class="sync" id="syncBar"><span class="dot"></span><span id="syncText">…</span><button id="syncBtn">Отправить</button></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <div class="tab on" data-tab="gym">Зал</div>
+    <div class="tab" data-tab="cardio">Кардио</div>
+    <div class="tab" data-tab="hist">История</div>
+    <div class="tab" data-tab="meas">Замеры</div>
+    <div class="tab" data-tab="more">Ещё</div>
+  </div>
+
+  <!-- ЗАЛ -->
+  <section id="gym" class="on">
+    <details class="safety">
+      <summary>⚠️ Важно перед тренировкой — нажми</summary>
+      <ul>
+        <li><b>Дыши — не задерживай дыхание.</b> Выдох на усилии, вдох на опускании.</li>
+        <li><b>Поясница прижата к спинке</b> или ровная — особенно жим ногами, жим на плечи и тяги. Отдаёт в спину — снизь вес или пропусти.</li>
+        <li><b>Вес — по ощущению.</b> Последние 2–3 повтора из 12–15 заметно тяжёлые, техника держится — вес верный.</li>
+        <li><b>Пей воду</b> и вставай с тренажёра плавно.</li>
+        <li><b>Остановись,</b> если давит/болит в груди, сильная одышка, кружится голова. Не проходит — к врачу.</li>
+      </ul>
+    </details>
+
+    <div class="card">
+      <div class="lbl">Дата тренировки</div>
+      <input type="date" id="gymDate">
+      <div class="row2" style="margin-top:10px;">
+        <div><div class="lbl">Разминка, мин</div><input type="text" inputmode="numeric" id="gymWarm" placeholder="7"></div>
+        <div><div class="lbl">Как разминалась</div><input type="text" id="gymWarmHow" placeholder="ходьба"></div>
+      </div>
+    </div>
+
+    <div id="gymList"></div>
+
+    <button class="btn ghost" id="addEx">＋ Добавить своё упражнение / тренажёр</button>
+
+    <div class="card" style="margin-top:12px;">
+      <label class="check"><input type="checkbox" id="gymStretch"> Делала растяжку / заминку</label>
+      <div class="lbl" style="margin-top:12px;">Самочувствие</div>
+      <div class="feel" id="gymFeel">
+        <button data-v="5">😀</button><button data-v="4">🙂</button><button data-v="3">😐</button><button data-v="2">😕</button><button data-v="1">😣</button>
+      </div>
+      <div class="lbl" style="margin-top:12px;">Заметка (по желанию)</div>
+      <textarea id="gymNote" placeholder="Что тяжело, что легко, что нового…"></textarea>
+      <div class="mrow" style="margin-top:10px;">
+        <label class="btn ghost small" style="margin:0;display:flex;align-items:center;justify-content:center;">📷 Добавить фото к тренировке
+          <input type="file" accept="image/*" id="gymPhoto" multiple hidden></label>
+      </div>
+      <div class="thumbs" id="gymThumbs" style="margin-top:8px;"></div>
+    </div>
+
+    <button class="btn primary" id="saveGym">Сохранить тренировку</button>
+  </section>
+
+  <!-- КАРДИО -->
+  <section id="cardio">
+    <div class="seg">
+      <button id="segTread" class="on">🏃 Дорожка</button>
+      <button id="segWalk">🚶 Ходьба / шаги</button>
+    </div>
+    <div class="card">
+      <div class="lbl">Дата</div>
+      <input type="date" id="cardioDate">
+    </div>
+    <div class="card" id="treadBox">
+      <h2>Дорожка · зона 2</h2>
+      <div class="hint">Ориентир: <b>4,5 км/ч · наклон 3% · 20–30 мин</b>. Говорит фразами с лёгкой одышкой.</div>
+      <div class="row2">
+        <div><div class="lbl">Скорость, км/ч</div><input type="text" inputmode="decimal" id="tSpeed" placeholder="4,5"></div>
+        <div><div class="lbl">Наклон, %</div><input type="text" inputmode="decimal" id="tIncline" placeholder="3"></div>
+      </div>
+      <div class="row2" style="margin-top:10px;">
+        <div><div class="lbl">Время, мин</div><input type="text" inputmode="decimal" id="tTime" placeholder="25"></div>
+        <div><div class="lbl">Дистанция, км</div><input type="text" inputmode="decimal" id="tDist"></div>
+      </div>
+    </div>
+    <div class="card" id="walkBox" style="display:none;">
+      <h2>Ходьба / шаги за день</h2>
+      <div class="hint">Шаги с телефона за день, прогулка, дорога на работу — всё считается.</div>
+      <div><div class="lbl">Шаги</div><input type="text" inputmode="numeric" id="wSteps" placeholder="напр. 8000"></div>
+      <div class="row2" style="margin-top:10px;">
+        <div><div class="lbl">Время, мин</div><input type="text" inputmode="decimal" id="wTime"></div>
+        <div><div class="lbl">Дистанция, км</div><input type="text" inputmode="decimal" id="wDist"></div>
+      </div>
+      <div style="margin-top:10px;"><div class="lbl">Что за прогулка</div><input type="text" id="wNote" placeholder="напр. шаги за день"></div>
+    </div>
+    <button class="btn primary" id="saveCardio">Сохранить кардио</button>
+  </section>
+
+  <!-- ИСТОРИЯ -->
+  <section id="hist">
+    <div class="note">Всё, что сохраняешь, само уходит Ане, когда есть интернет. ✓ — уже отправлено, ⏳ — ждёт интернета.</div>
+    <div id="histList"></div>
+    <button class="btn ghost small" id="shareAll">📤 Отправить текстом (WhatsApp / Telegram)</button>
+  </section>
+
+  <!-- ЗАМЕРЫ -->
+  <section id="meas">
+    <div class="card">
+      <h2>Новый замер</h2>
+      <div class="hint">Раз в 2–3 месяца. Утром, до еды, босиком — в одинаковых условиях.</div>
+      <div class="lbl">Дата</div>
+      <input type="date" id="mDate">
+      <div class="row2" style="margin-top:10px;">
+        <div><div class="lbl">Вес, кг</div><input type="text" inputmode="decimal" id="mWeight" placeholder="78,1"></div>
+        <div><div class="lbl">Талия, см</div><input type="text" inputmode="decimal" id="mWaist"></div>
+      </div>
+      <div class="row2" style="margin-top:10px;">
+        <div><div class="lbl">Жир, %</div><input type="text" inputmode="decimal" id="mFat"></div>
+        <div><div class="lbl">Мышцы, %</div><input type="text" inputmode="decimal" id="mMuscle"></div>
+      </div>
+      <div style="margin-top:10px;"><div class="lbl">Кости, кг (по желанию)</div><input type="text" inputmode="decimal" id="mBone"></div>
+      <button class="btn primary" id="saveMeas" style="margin-top:12px;">Сохранить замер</button>
+    </div>
+    <div class="note">Цель: <b>мышцы ↑, жир ↓</b>, вес может стоять на месте — это и есть успех.</div>
+    <div id="measList"></div>
+  </section>
+
+  <!-- ЕЩЁ -->
+  <section id="more">
+    <div class="card" id="importCard">
+      <h2>Перенести данные из старого трекера</h2>
+      <div class="hint">В старом трекере: вкладка «Ещё» → «Скопировать резервную копию». Потом вставь сюда и нажми кнопку. Повторы записей не будет.</div>
+      <textarea id="importBox" placeholder="Вставь сюда текст резервной копии"></textarea>
+      <button class="btn ghost small" id="importData">📥 Загрузить данные</button>
+    </div>
+
+    <div class="card">
+      <h2>Скрытые упражнения</h2>
+      <div id="hiddenList" class="hint">Нет скрытых.</div>
+    </div>
+
+    <div class="card">
+      <h2>Резервная копия</h2>
+      <div class="hint">На всякий случай. Данные и так уходят Ане.</div>
+      <button class="btn ghost small" id="exportData">💾 Скопировать резервную копию</button>
+    </div>
+
+    <div class="card">
+      <h2>Как пользоваться</h2>
+      <details class="help"><summary>Отправка Ане</summary>
+        <p>Ничего нажимать не нужно. Сохранила — запись уходит сама, как только появится интернет (даже если приложение закрыто). Вверху видно, всё ли отправлено.</p></details>
+      <details class="help"><summary>Пропустить упражнение</summary>
+        <p>Нажми «Пропуск» на карточке. Если вписала вес, но не повторы — трекер спросит, дописать или считать пропуском.</p></details>
+      <details class="help"><summary>Новый тренажёр</summary>
+        <p>Кнопка «＋ Добавить своё упражнение» под списком. Можно сфотографировать табличку тренажёра 📷. Ненужное — «Скрыть» (✕), вернуть можно здесь, во вкладке «Ещё».</p></details>
+      <details class="help"><summary>Установить на экран</summary>
+        <p>Chrome → меню (⋮) → «Добавить на главный экран» / «Установить приложение». Работает без интернета, обновляется само.</p></details>
+    </div>
+
+    <details class="card" id="techCard">
+      <summary style="font-weight:700;cursor:pointer;">⚙️ Для Ани</summary>
+      <div class="lbl" style="margin-top:10px;">Адрес синхронизации</div>
+      <input type="url" id="syncUrl" placeholder="https://script.google.com/macros/s/…/exec">
+      <button class="btn ghost small" id="saveUrl">Сохранить адрес</button>
+      <button class="btn ghost small" id="resendAll">Отправить всю историю заново</button>
+    </details>
+    <div class="foot">Трекер v4 · сделано с Аней</div>
+  </section>
+</div>
+
+<div class="saved" id="toast">Сохранено ✓</div>
+<div id="lightbox"><img id="lightboxImg" alt=""></div>
+
+<dialog id="exDlg">
+  <h3>Новое упражнение</h3>
+  <div class="lbl">Название</div>
+  <input type="text" id="exName" placeholder="напр. Тяга горизонтального блока">
+  <div class="row2" style="margin-top:10px;">
+    <div><div class="lbl">Подходов</div><input type="text" inputmode="numeric" id="exSets" value="3"></div>
+    <div><div class="lbl">Стартовый вес, кг</div><input type="text" inputmode="decimal" id="exStart"></div>
+  </div>
+  <button class="btn primary" id="exOk" style="margin-top:14px;">Добавить</button>
+  <button class="btn ghost small" id="exCancel">Отмена</button>
+</dialog>
+
+<dialog id="missDlg">
+  <h3>Не записаны повторы</h3>
+  <div id="missText" style="font-size:15px;"></div>
+  <button class="btn primary" id="missBack" style="margin-top:14px;">Вернуться и дописать</button>
+  <button class="btn ghost small" id="missSkip">Сохранить: это я не делала</button>
+  <button class="btn ghost small" id="missKeep">Сохранить как есть</button>
+</dialog>
+
+<script>
+"use strict";
+/* ===== НАСТРОЙКА: адрес Apps Script (вставляется Аней один раз) ===== */
+const DEFAULT_SYNC_URL = "https://script.google.com/macros/s/AKfycbzxsU9ToaHFWRotEk-6MtWcqfWqGGUo3A_6MOuroyzC7HqIDUcLnF3m3A3FKmW6EUo9_A/exec";
+const SYNC_TOKEN = "mama-2026-k7Qp";
+
+const KEY = "mamaTrackerV4";
+const PKEY = "mamaTrackerPhotosV4";
+const HEIGHT_M = 1.66;
+
+const BASE_EX = [
+  {id:"legpress",   name:"Жим ногами",                        target:"3 × 10–12", sets:3, video:"https://www.youtube.com/watch?v=EBVnuNIBJKA"},
+  {id:"latpull",    name:"Тяга верхнего блока к груди",       target:"3 × 10–12", sets:3, video:"https://www.youtube.com/watch?v=-3B1gjQ78Kg"},
+  {id:"row",        name:"Тяга горизонтального блока сидя",   target:"3 × 10–12", sets:3, isNew:true, photo:"row.jpg",
+     tip:"Спина ровная всё время, на возврате не скругляться вперёд. Тянуть к поясу, сводя лопатки, выдох на тяге."},
+  {id:"chestpress", name:"Жим от груди в тренажёре",          target:"3 × 10–12", sets:3, video:"https://www.youtube.com/watch?v=LbHAMc-PxxI"},
+  {id:"legcurl",    name:"Сгибание ног (лёжа / сидя)",        target:"3 × 10–12", sets:3, video:"https://www.youtube.com/watch?v=TCLEM7xjdb0"},
+  {id:"shoulder",   name:"Жим сидя на плечи",                 target:"3 × 10–12", sets:3, video:"https://www.youtube.com/watch?v=s10SD7lZ12A"},
+  {id:"glute",      name:"Ягодичный мостик / гиперэкстензия", target:"3 × 12–15", sets:3, video:"https://www.youtube.com/watch?v=02eW1R_ZYxA"},
+  {id:"core",       name:"Пресс (на тренажёре)",              target:"3 подхода", sets:3},
+  {id:"arms",       name:"Руки: бицепс + трицепс",            target:"2 × 12",    sets:2, optional:true, video:"https://www.youtube.com/watch?v=gi3lslo1hoI"},
+];
+
+const SEED = {
+  v:4, exercises:BASE_EX.map(e=>({...e})),
+  startWeights:{legpress:"20",latpull:"12",chestpress:"15",legcurl:"16",shoulder:"20",arms:"4"},
+  machines:{chestpress:"жим вниз сидя",row:"Long Pull"},
+  history:[],
+  measurements:[],
+  sent:{}, uploadedAll:false
+};
+
+/* ===== хранилище ===== */
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function normalize(d){
+  d=d||{}; d.v=4;
+  d.exercises=d.exercises&&d.exercises.length?d.exercises:BASE_EX.map(e=>({...e}));
+  // новые базовые упражнения добавляются сами, если их ещё нет
+  BASE_EX.forEach((b,i)=>{ const cur=d.exercises.find(e=>e.id===b.id);
+    if(!cur) d.exercises.splice(Math.min(i,d.exercises.length),0,{...b});
+    else Object.assign(cur,{...b,hidden:cur.hidden}); });
+  d.startWeights=d.startWeights||{}; d.machines=d.machines||{}; d.history=d.history||[];
+  d.measurements=d.measurements||[]; d.sent=d.sent||{};
+  return d;
+}
+function load(){ try{ const r=localStorage.getItem(KEY); if(r) return normalize(JSON.parse(r)); }catch(e){} return normalize(clone(SEED)); }
+let DB=load();
+let PHOTOS={}; try{ PHOTOS=JSON.parse(localStorage.getItem(PKEY)||"{}"); }catch(e){}
+function persist(){ try{ localStorage.setItem(KEY,JSON.stringify(DB)); }catch(e){ alert("Не удалось сохранить данные."); } }
+function persistPhotos(){ try{ localStorage.setItem(PKEY,JSON.stringify(PHOTOS)); return true; }catch(e){ alert("Фото не поместилось в память телефона."); return false; } }
+
+/* ===== IndexedDB-очередь (её же читает фоновый воркер) ===== */
+function idb(){ return new Promise((ok,bad)=>{ const r=indexedDB.open("mamaSync",1);
+  r.onupgradeneeded=()=>{ const d=r.result;
+    if(!d.objectStoreNames.contains("queue")) d.createObjectStore("queue",{keyPath:"qid"});
+    if(!d.objectStoreNames.contains("meta")) d.createObjectStore("meta"); };
+  r.onsuccess=()=>ok(r.result); r.onerror=()=>bad(r.error); }); }
+function tx(store,mode,fn){ return idb().then(d=>new Promise((ok,bad)=>{ const t=d.transaction(store,mode);
+  const out=fn(t.objectStore(store)); t.oncomplete=()=>ok(out&&out.result!==undefined?out.result:undefined); t.onerror=()=>bad(t.error); })); }
+const qAll=()=>tx("queue","readonly",s=>s.getAll());
+const qPut=item=>tx("queue","readwrite",s=>s.put(item));
+const qDel=qid=>tx("queue","readwrite",s=>s.delete(qid));
+const metaSet=(k,v)=>tx("meta","readwrite",s=>s.put(v,k));
+const metaGet=k=>tx("meta","readonly",s=>s.get(k));
+let qSeq=Date.now()*100;
+function nextQid(){ return ++qSeq; }
+
+/* ===== утилиты ===== */
+function todayISO(){ const d=new Date(); return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+function fmtDate(iso){ if(!iso) return ""; const [y,m,dd]=iso.split("-");
+  return `${+dd} ${["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"][+m-1]} ${y}`; }
+function num(v){ if(v==null||v==="") return null; const n=parseFloat(String(v).replace(",",".")); return isNaN(n)?null:n; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function val(id){ const e=document.getElementById(id); return e?e.value.trim():""; }
+function exById(id){ return DB.exercises.find(e=>e.id===id); }
+function exName(id){ const e=exById(id); return e?e.name:id; }
+function lastGymWith(exId){ for(let i=DB.history.length-1;i>=0;i--){ const s=DB.history[i];
+  if(s.type==="gym"&&s.data[exId]&&s.data[exId].some(x=>x[0]!==""||x[1]!=="")) return s; } return null; }
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove("show"),2200); }
+function sortHist(){ DB.history.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id); }
+
+/* ===== текст записи (для таблицы и «Отправить текстом») ===== */
+function entryText(s){
+  if(s.type==="gym"){
+    const lines=[];
+    Object.keys(s.data).forEach(id=>{ const arr=s.data[id].filter(x=>x[0]!==""||x[1]!=="");
+      if(!arr.length) return; const mn=s.machines&&s.machines[id]?` (${s.machines[id]})`:"";
+      lines.push(`${exName(id)}: ${arr.map(x=>`${x[0]||"—"}×${x[1]||"—"}`).join(", ")}${mn}`); });
+    (s.skipped||[]).forEach(id=>lines.push(`${exName(id)}: пропуск`));
+    return lines.join("\n");
+  }
+  const d=s.data;
+  if(s.type==="tread") return [d.speed&&d.speed+" км/ч",d.incline&&"наклон "+d.incline+"%",d.time&&d.time+" мин",d.dist&&d.dist+" км"].filter(Boolean).join(" · ");
+  return [d.steps&&d.steps+" шагов",d.time&&d.time+" мин",d.dist&&d.dist+" км",d.note].filter(Boolean).join(" · ");
+}
+function entryPayload(s){
+  const p={...s, typeName:{gym:"Зал",tread:"Дорожка",walk:"Ходьба"}[s.type], text:entryText(s)};
+  if(s.type==="gym"){ p.sets=[];
+    Object.keys(s.data).forEach(id=>s.data[id].forEach((x,i)=>{ if(x[0]!==""||x[1]!=="")
+      p.sets.push({ex:exName(id),exId:id,n:i+1,kg:x[0],reps:x[1],machine:(s.machines&&s.machines[id])||""}); }));
+    (s.skipped||[]).forEach(id=>p.sets.push({ex:exName(id),exId:id,n:0,kg:"",reps:"",machine:"",skipped:true}));
+  }
+  return p;
+}
+
+/* ===== очередь отправки ===== */
+async function enqueueEntry(s){ await qPut({qid:nextQid(),kind:"entry",id:s.id,payload:entryPayload(s)}); }
+async function enqueueMeas(m){ await qPut({qid:nextQid(),kind:"meas",id:m.id,payload:m}); }
+async function enqueueDelete(id,kind){ await qPut({qid:nextQid(),kind:"delete",id,payload:{id,what:kind}}); }
+async function enqueuePhoto(ph){ await qPut({qid:nextQid(),kind:"photo",id:ph.id,payload:ph}); }
+
+let syncing=false, lastErr="";
+async function getUrl(){ return localStorage.getItem("mamaSyncUrl")||DEFAULT_SYNC_URL; }
+async function syncNow(manual){
+  if(syncing) return; syncing=true;
+  try{
+    const url=await getUrl();
+    if(!url){ lastErr="noUrl"; return; }
+    if(!navigator.onLine){ lastErr="offline"; return; }
+    const items=(await qAll()).sort((a,b)=>a.qid-b.qid);
+    if(!items.length){ lastErr=""; return; }
+    const light=items.filter(i=>i.kind!=="photo"), photos=items.filter(i=>i.kind==="photo");
+    const post=async batch=>{ const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),120000);
+      const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},signal:ac.signal,
+      body:JSON.stringify({token:SYNC_TOKEN,items:batch})}).finally(()=>clearTimeout(tm)); const j=await r.json(); if(!j.ok) throw new Error(j.error||"ошибка"); return j.done||[]; };
+    for(let i=0;i<light.length;i+=20){ const done=await post(light.slice(i,i+20)); for(const q of done) await qDel(q);
+      light.slice(i,i+20).forEach(it=>{ if(done.includes(it.qid)&&(it.kind==="entry"||it.kind==="meas")) DB.sent[it.id]=true; }); }
+    for(const p of photos){ const done=await post([p]); for(const q of done) await qDel(q); }
+    persist(); lastErr="";
+    if(manual) toast("Отправлено Ане ✓");
+  }catch(e){ lastErr="err"; if(manual) toast("Не получилось отправить, попробую позже"); }
+  finally{ syncing=false; renderSyncBar(); renderHist(); }
+}
+function requestBgSync(){
+  if("serviceWorker" in navigator) navigator.serviceWorker.ready
+    .then(r=>r.sync&&r.sync.register("mama-sync")).catch(()=>{});
+}
+async function afterChange(){ renderSyncBar(); requestBgSync(); syncNow(false); }
+
+async function renderSyncBar(){
+  const bar=document.getElementById("syncBar"), txt=document.getElementById("syncText");
+  let n=0; try{ n=(await qAll()).length; }catch(e){}
+  const url=await getUrl();
+  bar.className="sync"+(n?(lastErr==="err"?" err":" wait"):"");
+  if(!url) txt.textContent=n?`Сохранено в телефоне (${n}). Отправка заработает после настройки`:"Сохраняется в телефоне";
+  else if(!n) txt.textContent="Всё отправлено Ане ✓";
+  else if(lastErr==="offline"||!navigator.onLine) txt.textContent=`⏳ Ждёт интернета: ${n}`;
+  else if(lastErr==="err") txt.textContent=`Не отправилось (${n}), попробую ещё`;
+  else txt.textContent=`Отправляю… (${n})`;
+  document.getElementById("syncBtn").style.display=(url&&n)?"":"none";
+}
+
+/* ===== ЗАЛ ===== */
+let skipToday=new Set(), feel="", gymPhotos=[];
+function renderGym(){
+  const list=document.getElementById("gymList"); list.innerHTML="";
+  DB.exercises.filter(e=>!e.hidden).forEach(ex=>{
+    const card=document.createElement("div"); card.className="card"+(skipToday.has(ex.id)?" skipped":"");
+    const last=lastGymWith(ex.id), lastArr=last?last.data[ex.id]:null;
+    const start=DB.startWeights[ex.id];
+    const hp=[];
+    if(start) hp.push(`Старт: <b>${esc(start)} кг</b>`);
+    if(lastArr){ const t=lastArr.filter(x=>x[0]!==""||x[1]!=="").map(x=>`${x[0]||"—"}×${x[1]||"—"}`).join(", ");
+      if(t) hp.push(`Прошлый раз (${fmtDate(last.date).replace(/ \d{4}$/,"")}): <b>${esc(t)}</b>`); }
+    const nSets=Math.max(ex.sets||3, lastArr?lastArr.length:0);
+    let rows="";
+    for(let i=0;i<nSets;i++){
+      const pv=lastArr&&lastArr[i]?(lastArr[i][0]||""):(lastArr&&lastArr.length?lastArr[lastArr.length-1][0]:"");
+      rows+=`<div class="setrow"><div class="setnum">${i+1}</div>
+        <div class="field"><label>кг</label><input type="text" inputmode="decimal" data-ex="${ex.id}" data-set="${i}" data-f="0" value="${esc(pv)}"></div>
+        <div class="field"><label>повт</label><input type="text" inputmode="numeric" data-ex="${ex.id}" data-set="${i}" data-f="1"></div></div>`;
+    }
+    const vid=ex.video?`<a class="ib vid" href="${esc(ex.video)}" target="_blank" rel="noopener" title="Видео">▶</a>`:"";
+    const phSrc=PHOTOS[ex.id]||ex.photo||"";
+    const ph=phSrc?`<div class="thumb"><img src="${esc(phSrc)}" data-full="${ex.id}" alt="тренажёр"></div>`:"";
+    card.innerHTML=`
+      <h2>${esc(ex.name)}${ex.isNew||ex.custom?'<span class="chip new">новое</span>':""}<span class="chip ${ex.optional?"opt":""}">${esc(ex.target||(ex.sets+" подх."))}</span>
+        <span class="exbtns">${vid}<button class="ib skip ${skipToday.has(ex.id)?"on":""}" data-skip="${ex.id}">${skipToday.has(ex.id)?"Пропуск ✓":"Пропуск"}</button><button class="ib" data-hide="${ex.id}" title="Скрыть из списка">✕</button></span></h2>
+      <div class="hint">${hp.length?hp.join(" · "):"Впиши вес и повторы"}</div>
+      ${ex.tip?`<div class="tip">💡 ${esc(ex.tip)}</div>`:""}
+      <div data-rows="${ex.id}">${rows}</div>
+      <button class="addset" data-addset="${ex.id}">＋ подход</button>
+      <div class="mrow">
+        <input type="text" class="mnote" data-m="${ex.id}" value="${esc(DB.machines[ex.id]||"")}" placeholder="тренажёр / замена">
+        <label class="photobtn" title="Фото тренажёра">📷<input type="file" accept="image/*" data-photo="${ex.id}" hidden></label>
+      </div>${ph}`;
+    list.appendChild(card);
+  });
+  list.querySelectorAll("[data-skip]").forEach(b=>b.onclick=()=>{ const id=b.dataset.skip;
+    skipToday.has(id)?skipToday.delete(id):skipToday.add(id); keepInputs(renderGym); });
+  list.querySelectorAll("[data-hide]").forEach(b=>b.onclick=()=>{ const ex=exById(b.dataset.hide);
+    if(confirm(`Скрыть «${ex.name}» из списка? Вернуть можно во вкладке «Ещё».`)){ ex.hidden=true; persist(); keepInputs(renderGym); renderHidden(); } });
+  list.querySelectorAll("[data-addset]").forEach(b=>b.onclick=()=>{ const id=b.dataset.addset;
+    const box=list.querySelector(`[data-rows="${id}"]`); const i=box.querySelectorAll(".setrow").length;
+    const prev=box.querySelector(`[data-set="${i-1}"][data-f="0"]`);
+    box.insertAdjacentHTML("beforeend",`<div class="setrow"><div class="setnum">${i+1}</div>
+      <div class="field"><label>кг</label><input type="text" inputmode="decimal" data-ex="${id}" data-set="${i}" data-f="0" value="${esc(prev?prev.value:"")}"></div>
+      <div class="field"><label>повт</label><input type="text" inputmode="numeric" data-ex="${id}" data-set="${i}" data-f="1"></div></div>`); });
+  list.querySelectorAll("[data-photo]").forEach(inp=>inp.onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) machinePhoto(inp.dataset.photo,f); e.target.value=""; });
+  list.querySelectorAll("[data-full]").forEach(img=>img.onclick=()=>openLight(img.src));
+}
+/* перерисовать, не потеряв то, что уже вписано */
+function keepInputs(fn){
+  const saved={}; document.querySelectorAll("#gymList input[data-ex]").forEach(i=>saved[`${i.dataset.ex}|${i.dataset.set}|${i.dataset.f}`]=i.value);
+  const m={}; document.querySelectorAll("#gymList [data-m]").forEach(i=>m[i.dataset.m]=i.value);
+  fn();
+  document.querySelectorAll("#gymList input[data-ex]").forEach(i=>{ const k=`${i.dataset.ex}|${i.dataset.set}|${i.dataset.f}`; if(k in saved) i.value=saved[k]; });
+  document.querySelectorAll("#gymList [data-m]").forEach(i=>{ if(i.dataset.m in m) i.value=m[i.dataset.m]; });
+}
+function collectGym(){
+  const data={}, machines={}, missing=[];
+  DB.exercises.filter(e=>!e.hidden).forEach(ex=>{
+    const mel=document.querySelector(`[data-m="${ex.id}"]`); const mv=mel?mel.value.trim():"";
+    if(mv){ machines[ex.id]=mv; DB.machines[ex.id]=mv; }
+    if(skipToday.has(ex.id)) return;
+    const arr=[]; let reps=false, kg=false;
+    document.querySelectorAll(`#gymList [data-ex="${ex.id}"][data-f="0"]`).forEach(f0=>{
+      const f1=document.querySelector(`#gymList [data-ex="${ex.id}"][data-set="${f0.dataset.set}"][data-f="1"]`);
+      const v0=f0.value.trim(), v1=f1?f1.value.trim():"";
+      if(v1!=="" && v1!=="0") reps=true; if(v0!=="") kg=true;
+      if(v1==="0"){ arr.push([v0,""]); } else arr.push([v0,v1]);
+    });
+    if(reps){ data[ex.id]=arr.filter(x=>x[1]!==""); }
+    else if(kg) missing.push(ex.id);
+  });
+  return {data,machines,missing};
+}
+function markMissing(ids){
+  document.querySelectorAll("#gymList input.miss").forEach(i=>i.classList.remove("miss"));
+  ids.forEach(id=>document.querySelectorAll(`#gymList [data-ex="${id}"][data-f="1"]`).forEach(i=>{ if(!i.value.trim()) i.classList.add("miss"); }));
+}
+async function saveGym(mode){
+  const {data,machines,missing}=collectGym();
+  if(missing.length && !mode){
+    document.getElementById("missText").innerHTML="Вес есть, а повторов нет:<br><b>"+missing.map(id=>esc(exName(id))).join("<br>")+"</b>";
+    markMissing(missing); document.getElementById("missDlg").showModal(); return;
+  }
+  if(mode==="keep") missing.forEach(id=>{ const arr=[];
+    document.querySelectorAll(`#gymList [data-ex="${id}"][data-f="0"]`).forEach(f0=>arr.push([f0.value.trim(),""])); data[id]=arr; });
+  const skipped=[...skipToday]; if(mode==="skip") missing.forEach(id=>skipped.push(id));
+  // строки без веса и повторов не храним
+  Object.keys(data).forEach(id=>{ data[id]=data[id].filter(x=>x[0]!==""||x[1]!==""); if(!data[id].length) delete data[id]; });
+  if(!Object.keys(data).length && !skipped.length){ toast("Впиши хотя бы одно упражнение"); return; }
+  const s={id:Date.now(),type:"gym",date:val("gymDate")||todayISO(),data,skipped,machines,
+    warm:val("gymWarm"),warmHow:val("gymWarmHow"),stretch:document.getElementById("gymStretch").checked,
+    feel,note:val("gymNote"),photos:gymPhotos.map(p=>p.id)};
+  DB.history.push(s); sortHist(); persist();
+  await enqueueEntry(s);
+  for(const p of gymPhotos) await enqueuePhoto({...p,entryId:s.id,date:s.date,label:"Тренировка"});
+  // сброс формы
+  skipToday=new Set(); feel=""; gymPhotos=[];
+  ["gymNote","gymWarm","gymWarmHow"].forEach(id=>document.getElementById(id).value="");
+  document.getElementById("gymStretch").checked=false;
+  document.querySelectorAll("#gymFeel button").forEach(b=>b.classList.remove("on"));
+  renderGymThumbs(); renderGym(); renderStats(); renderHist(); window.scrollTo(0,0);
+  toast("Тренировка сохранена ✓"); afterChange();
+}
+
+/* ===== фото ===== */
+function compress(file,max,q){ return new Promise(ok=>{ const r=new FileReader(); r.onload=ev=>{ const img=new Image();
+  img.onload=()=>{ let w=img.width,h=img.height; if(w>h&&w>max){h=Math.round(h*max/w);w=max;} else if(h>max){w=Math.round(w*max/h);h=max;}
+    const c=document.createElement("canvas"); c.width=w; c.height=h; c.getContext("2d").drawImage(img,0,0,w,h); ok(c.toDataURL("image/jpeg",q)); };
+  img.src=ev.target.result; }; r.readAsDataURL(file); }); }
+async function machinePhoto(exId,file){
+  const small=await compress(file,800,.6); const big=await compress(file,1400,.75);
+  const prev=PHOTOS[exId]; PHOTOS[exId]=small;
+  if(!persistPhotos()){ if(prev) PHOTOS[exId]=prev; else delete PHOTOS[exId]; return; }
+  await enqueuePhoto({id:"m"+Date.now(),exId,label:exName(exId),date:todayISO(),data:big});
+  keepInputs(renderGym); toast("Фото сохранено ✓"); afterChange();
+}
+async function addGymPhotos(files){
+  for(const f of files){ const big=await compress(f,1400,.75); gymPhotos.push({id:"p"+Date.now()+Math.random().toString(36).slice(2,6),data:big}); }
+  renderGymThumbs();
+}
+function renderGymThumbs(){ const b=document.getElementById("gymThumbs");
+  b.innerHTML=gymPhotos.map((p,i)=>`<img src="${p.data}" data-gp="${i}" alt="">`).join("");
+  b.querySelectorAll("[data-gp]").forEach(img=>img.onclick=()=>{ if(confirm("Убрать это фото?")){ gymPhotos.splice(+img.dataset.gp,1); renderGymThumbs(); } }); }
+function openLight(src){ if(!src) return; document.getElementById("lightboxImg").src=src; document.getElementById("lightbox").style.display="flex"; }
+document.getElementById("lightbox").onclick=()=>document.getElementById("lightbox").style.display="none";
+
+/* ===== своё упражнение ===== */
+function openExDlg(){ document.getElementById("exName").value=""; document.getElementById("exSets").value="3"; document.getElementById("exStart").value="";
+  document.getElementById("exDlg").showModal(); }
+function addExercise(){
+  const name=val("exName"); if(!name){ toast("Впиши название"); return; }
+  const sets=Math.min(8,Math.max(1,parseInt(val("exSets"))||3));
+  const id="c"+Date.now();
+  DB.exercises.push({id,name,sets,target:`${sets} × 10–12`,custom:true});
+  const st=val("exStart"); if(st) DB.startWeights[id]=st;
+  persist(); document.getElementById("exDlg").close(); keepInputs(renderGym);
+  toast("Упражнение добавлено ✓");
+}
+function renderHidden(){ const box=document.getElementById("hiddenList"); const h=DB.exercises.filter(e=>e.hidden);
+  if(!h.length){ box.innerHTML="Нет скрытых."; return; }
+  box.innerHTML=h.map(e=>`<div class="hidrow"><span>${esc(e.name)}</span><button class="ib" data-unhide="${e.id}">Вернуть</button></div>`).join("");
+  box.querySelectorAll("[data-unhide]").forEach(b=>b.onclick=()=>{ exById(b.dataset.unhide).hidden=false; persist(); renderHidden(); keepInputs(renderGym); toast("Вернула в список ✓"); }); }
+
+/* ===== КАРДИО ===== */
+let cardioMode="tread";
+async function saveCardio(){
+  const date=val("cardioDate")||todayISO(); let s;
+  if(cardioMode==="tread"){ const d={speed:val("tSpeed"),incline:val("tIncline"),time:val("tTime"),dist:val("tDist")};
+    if(!d.time&&!d.dist){ toast("Впиши время или км"); return; } s={id:Date.now(),type:"tread",date,data:d}; }
+  else { const d={steps:val("wSteps"),time:val("wTime"),dist:val("wDist"),note:val("wNote")};
+    if(!d.steps&&!d.time&&!d.dist){ toast("Впиши шаги, время или км"); return; } s={id:Date.now(),type:"walk",date,data:d}; }
+  DB.history.push(s); sortHist(); persist(); await enqueueEntry(s);
+  ["tSpeed","tIncline","tTime","tDist","wTime","wDist","wSteps","wNote"].forEach(id=>document.getElementById(id).value="");
+  renderStats(); renderHist(); toast("Кардио сохранено ✓"); afterChange();
+}
+
+/* ===== ИСТОРИЯ ===== */
+const FEEL={"5":"😀","4":"🙂","3":"😐","2":"😕","1":"😣"};
+async function renderHist(){
+  const box=document.getElementById("histList"); box.innerHTML="";
+  if(!DB.history.length){ box.innerHTML=`<div class="empty">Пока пусто.</div>`; return; }
+  let pending=new Set(); try{ (await qAll()).forEach(q=>pending.add(q.id)); }catch(e){}
+  const url=await getUrl();
+  [...DB.history].reverse().slice(0,60).forEach(s=>{
+    const el=document.createElement("div"); el.className="hist";
+    const badge={gym:'<span class="badge gym">Зал</span>',tread:'<span class="badge tread">Дорожка</span>',walk:'<span class="badge walk">Ходьба</span>'}[s.type];
+    let body=entryText(s).split("\n").map(l=>`<div>${s.type==="gym"?"• ":""}${esc(l)}</div>`).join("");
+    if(s.type==="gym"){
+      const extra=[s.warm&&`разминка ${s.warm} мин${s.warmHow?" ("+s.warmHow+")":""}`, s.stretch&&"растяжка", s.feel&&FEEL[s.feel]].filter(Boolean).join(" · ");
+      if(extra) body+=`<div style="color:var(--muted)">${esc(extra)}</div>`;
+      if(s.note) body+=`<div style="color:var(--muted)">📝 ${esc(s.note)}</div>`;
+    }
+    const st=!url?"":(pending.has(s.id)?"⏳":"✓");
+    el.innerHTML=`<div class="top">${badge}<span class="date">${fmtDate(s.date)}</span><span class="st">${st}</span>
+      <button class="del" data-del="${s.id}">✕</button></div><div class="body">${body||"—"}</div>`;
+    box.appendChild(el);
+  });
+  box.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ if(confirm("Удалить эту запись?")){ const id=+b.dataset.del;
+    DB.history=DB.history.filter(x=>x.id!==id); persist(); await enqueueDelete(id,"entry"); renderHist(); renderStats(); afterChange(); } });
+}
+function renderStats(){
+  document.getElementById("stGym").textContent=DB.history.filter(s=>s.type==="gym").length;
+  document.getElementById("stCardio").textContent=DB.history.filter(s=>s.type!=="gym").length;
+}
+
+/* ===== ЗАМЕРЫ ===== */
+async function saveMeas(){
+  const m={id:Date.now(),date:val("mDate")||todayISO(),weight:val("mWeight"),fat:val("mFat"),muscle:val("mMuscle"),bone:val("mBone"),waist:val("mWaist")};
+  if(!m.weight&&!m.fat&&!m.muscle&&!m.waist){ toast("Впиши хотя бы вес"); return; }
+  DB.measurements.push(m); DB.measurements.sort((a,b)=>a.date<b.date?-1:1); persist(); await enqueueMeas(m);
+  ["mWeight","mFat","mMuscle","mBone","mWaist"].forEach(id=>document.getElementById(id).value="");
+  renderMeas(); toast("Замер сохранён ✓"); afterChange();
+}
+function delta(c,p,goodDown){ c=num(c); p=num(p); if(c==null||p==null) return ""; const d=+(c-p).toFixed(1);
+  if(d===0) return ` <span class="dl flat">→ 0</span>`; const up=d>0, good=goodDown?!up:up;
+  return ` <span class="dl ${good?"good":"bad"}">${up?"↑":"↓"} ${Math.abs(d)}</span>`; }
+function renderMeas(){
+  const box=document.getElementById("measList"); box.innerHTML="";
+  if(!DB.measurements.length){ box.innerHTML=`<div class="empty">Замеров пока нет.</div>`; return; }
+  const arr=[...DB.measurements];
+  for(let i=arr.length-1;i>=0;i--){ const m=arr[i], p=arr[i-1]; let l="";
+    if(m.weight) l+=`<div>Вес: <b>${esc(m.weight)} кг</b> <span style="color:var(--muted)">(ИМТ ${(num(m.weight)/(HEIGHT_M*HEIGHT_M)).toFixed(1)})</span>${p?delta(m.weight,p.weight,true):""}</div>`;
+    if(m.fat) l+=`<div>Жир: <b>${esc(m.fat)}%</b>${p?delta(m.fat,p.fat,true):""}</div>`;
+    if(m.muscle) l+=`<div>Мышцы: <b>${esc(m.muscle)}%</b>${p?delta(m.muscle,p.muscle,false):""}</div>`;
+    if(m.waist) l+=`<div>Талия: <b>${esc(m.waist)} см</b>${p?delta(m.waist,p.waist,true):""}</div>`;
+    if(m.bone) l+=`<div style="color:var(--muted)">Кости: ${esc(m.bone)} кг</div>`;
+    const el=document.createElement("div"); el.className="hist";
+    el.innerHTML=`<div class="top"><span class="badge meas">Замер</span><span class="date">${fmtDate(m.date)}</span><span class="st"></span>
+      <button class="del" data-delm="${m.id}">✕</button></div><div class="body">${l}</div>`; box.appendChild(el); }
+  box.querySelectorAll("[data-delm]").forEach(b=>b.onclick=async()=>{ if(confirm("Удалить этот замер?")){ const id=+b.dataset.delm;
+    DB.measurements=DB.measurements.filter(x=>x.id!==id); persist(); await enqueueDelete(id,"meas"); renderMeas(); afterChange(); } });
+}
+
+/* ===== текстом (запасной вариант) ===== */
+function shareText(){ let out="🏋️ Тренировки мамы\n\n";
+  [...DB.history].reverse().slice(0,10).forEach(s=>{ out+=`📅 ${fmtDate(s.date)} — ${{gym:"ЗАЛ",tread:"ДОРОЖКА",walk:"ХОДЬБА"}[s.type]}\n`;
+    out+=entryText(s).split("\n").map(l=>"  • "+l).join("\n")+"\n";
+    if(s.note) out+=`  📝 ${s.note}\n`; out+="\n"; }); return out.trim(); }
+async function shareAll(){ const text=shareText();
+  if(navigator.share){ try{ await navigator.share({title:"Тренировки мамы",text}); return; }catch(e){ if(e.name==="AbortError") return; } }
+  copyText(text,"Скопировано — вставь в WhatsApp/Telegram"); }
+function copyText(text,msg){ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(()=>toast(msg)).catch(()=>prompt("Скопируй:",text));
+  else prompt("Скопируй:",text); }
+
+/* ===== импорт из старого трекера ===== */
+async function importData(){
+  const raw=val("importBox"); if(!raw){ toast("Вставь текст копии"); return; }
+  let obj; try{ obj=JSON.parse(raw); if(!obj.history) throw 0; }catch(e){ toast("Не получилось прочитать копию"); return; }
+  const key=s=>s.type+"|"+s.date+"|"+(s.type==="walk"?(s.data.steps||s.data.dist):"");
+  const incoming=obj.history.map(s=>({...s}));
+  const inKeys=new Set(incoming.map(key));
+  const removed=DB.history.filter(s=>inKeys.has(key(s)));
+  DB.history=DB.history.filter(s=>!inKeys.has(key(s))).concat(incoming); sortHist();
+  if(obj.startWeights) Object.assign(DB.startWeights,obj.startWeights);
+  if(Array.isArray(obj.measurements)){ const mk=new Set(DB.measurements.map(m=>m.date));
+    obj.measurements.forEach(m=>{ if(!mk.has(m.date)) DB.measurements.push(m); }); DB.measurements.sort((a,b)=>a.date<b.date?-1:1); }
+  persist();
+  for(const s of removed) await enqueueDelete(s.id,"entry");
+  for(const s of incoming) await enqueueEntry(s);
+  document.getElementById("importBox").value=""; renderAll(); toast(`Перенесено записей: ${incoming.length} ✓`); afterChange();
+}
+async function resendAll(){ for(const s of DB.history) await enqueueEntry(s); for(const m of DB.measurements) await enqueueMeas(m);
+  DB.uploadedAll=true; persist(); toast("Вся история поставлена в отправку"); afterChange(); }
+
+/* ===== связка ===== */
+function renderAll(){ renderGym(); renderHist(); renderStats(); renderMeas(); renderHidden(); renderSyncBar(); }
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on")); document.querySelectorAll("section").forEach(x=>x.classList.remove("on"));
+  t.classList.add("on"); document.getElementById(t.dataset.tab).classList.add("on"); window.scrollTo(0,0); });
+document.getElementById("segTread").onclick=()=>{ cardioMode="tread"; segUI(); };
+document.getElementById("segWalk").onclick=()=>{ cardioMode="walk"; segUI(); };
+function segUI(){ document.getElementById("segTread").classList.toggle("on",cardioMode==="tread"); document.getElementById("segWalk").classList.toggle("on",cardioMode==="walk");
+  document.getElementById("treadBox").style.display=cardioMode==="tread"?"":"none"; document.getElementById("walkBox").style.display=cardioMode==="walk"?"":"none"; }
+document.querySelectorAll("#gymFeel button").forEach(b=>b.onclick=()=>{ feel=feel===b.dataset.v?"":b.dataset.v;
+  document.querySelectorAll("#gymFeel button").forEach(x=>x.classList.toggle("on",x.dataset.v===feel)); });
+document.getElementById("gymPhoto").onchange=e=>{ addGymPhotos([...e.target.files]); e.target.value=""; };
+document.getElementById("saveGym").onclick=()=>saveGym();
+document.getElementById("missBack").onclick=()=>document.getElementById("missDlg").close();
+document.getElementById("missSkip").onclick=()=>{ document.getElementById("missDlg").close(); saveGym("skip"); };
+document.getElementById("missKeep").onclick=()=>{ document.getElementById("missDlg").close(); saveGym("keep"); };
+document.getElementById("addEx").onclick=openExDlg;
+document.getElementById("exOk").onclick=addExercise;
+document.getElementById("exCancel").onclick=()=>document.getElementById("exDlg").close();
+document.getElementById("saveCardio").onclick=saveCardio;
+document.getElementById("saveMeas").onclick=saveMeas;
+document.getElementById("shareAll").onclick=shareAll;
+document.getElementById("importData").onclick=importData;
+document.getElementById("exportData").onclick=()=>copyText(JSON.stringify(DB),"Резервная копия скопирована ✓");
+document.getElementById("syncBtn").onclick=()=>syncNow(true);
+document.getElementById("resendAll").onclick=resendAll;
+document.getElementById("saveUrl").onclick=async()=>{ const u=val("syncUrl");
+  if(u&&!/^https:\/\/script\.google\.com\//.test(u)){ toast("Это не адрес Apps Script"); return; }
+  if(u) localStorage.setItem("mamaSyncUrl",u); else localStorage.removeItem("mamaSyncUrl");
+  await metaSet("url",u||DEFAULT_SYNC_URL); toast("Адрес сохранён ✓"); await maybeUploadAll(); afterChange(); };
+
+async function maybeUploadAll(){ const url=await getUrl(); if(url&&!DB.uploadedAll){ await resendAll(); } }
+
+window.addEventListener("online",()=>syncNow(false));
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) syncNow(false); });
+setInterval(async()=>{ try{ if((await qAll()).length) syncNow(false); }catch(e){} },60000);
+
+(async function init(){
+  ["gymDate","cardioDate","mDate"].forEach(id=>document.getElementById(id).value=todayISO());
+  document.getElementById("syncUrl").value=localStorage.getItem("mamaSyncUrl")||"";
+  persist();
+  renderAll();
+  try{ await metaSet("url",await getUrl()); await metaSet("token",SYNC_TOKEN); }catch(e){}
+  if("serviceWorker" in navigator){
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+    navigator.serviceWorker.addEventListener("message",e=>{ if(e.data&&e.data.type==="synced"){ renderSyncBar(); renderHist(); } });
+  }
+  await maybeUploadAll();
+  syncNow(false);
+})();
+</script>
+</body>
+</html>
