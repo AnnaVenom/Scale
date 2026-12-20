@@ -321,7 +321,7 @@
       <button class="btn ghost small" id="saveUrl">Сохранить адрес</button>
       <button class="btn ghost small" id="resendAll">Отправить всю историю заново</button>
     </details>
-    <div class="foot">Трекер v4.1 · сделано с Аней</div>
+    <div class="foot">Трекер v4.2 · сделано с Аней</div>
   </section>
 </div>
 
@@ -814,6 +814,12 @@ setInterval(async()=>{ try{ if((await qAll()).length) syncNow(false); }catch(e){
   if(!DB.fix20dec){ const e=DB.history.find(x=>x.id===1797777814855);
     if(e&&e.data&&e.data.legpress&&e.data.legpress[2]&&e.data.legpress[2][1]==="153"){ e.data.legpress[2][1]="15"; fixed=e; }
     DB.fix20dec=true; }
+  // своё упражнение «Strethet tranir» → нормальное название, фото таблички и подсказка
+  const renamed=[];
+  DB.exercises.forEach(e=>{ if(e.custom&&!e.stretchFix&&/stre\w*\s*tr/i.test(e.name)){
+    Object.assign(e,{name:"Растяжка на тренажёре (Stretch Trainer)",photo:"stretch.jpg",target:"по 20–30 сек",stretchFix:true,
+      tip:"8 поз с таблички. Руки прямые, колени на подушке. Тянуться медленно, без пружинок, дышать спокойно, держать 20–30 сек. Не отпускать ручки. В «повт» можно писать секунды."});
+    renamed.push(e.id); } });
   persist();
   renderAll();
   try{ await metaSet("url",await getUrl()); await metaSet("token",SYNC_TOKEN); }catch(e){}
@@ -823,6 +829,8 @@ setInterval(async()=>{ try{ if((await qAll()).length) syncNow(false); }catch(e){
   }
   await maybeUploadAll();
   if(fixed) await enqueueEntry(fixed);
+  for(const h of DB.history) if(h.type==="gym"&&h.data&&renamed.some(id=>h.data[id])&&h!==fixed) await enqueueEntry(h);
+  if(renamed.length&&fixed&&renamed.some(id=>fixed.data[id])) await enqueueEntry(fixed);
   syncNow(false);
 })();
 </script>
