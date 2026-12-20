@@ -55,6 +55,8 @@
   .chip.new{background:var(--good-soft);color:var(--good);}
   .hint{font-size:13px;color:var(--muted);margin:2px 0 6px;}
   .hint b{color:var(--ink);font-weight:600;}
+  .goal{font-size:14px;background:var(--good-soft);color:#24502F;border-radius:10px;padding:7px 10px;margin:6px 0;}
+  .goal b{font-weight:700;}
   .tip{font-size:13px;background:var(--warn-soft);color:#6A3A1E;border-radius:10px;padding:7px 10px;margin:6px 0;}
   .exbtns{display:flex;gap:6px;margin-left:auto;}
   .ib{text-decoration:none;background:#fff;border:1.5px solid var(--line);color:var(--ink);min-width:38px;height:38px;border-radius:11px;
@@ -193,6 +195,7 @@
       </div>
     </div>
 
+    <div class="note" id="cardioNudge" style="display:none;"></div>
     <div id="gymList"></div>
 
     <button class="btn ghost" id="addEx">＋ Добавить своё упражнение / тренажёр</button>
@@ -318,7 +321,7 @@
       <button class="btn ghost small" id="saveUrl">Сохранить адрес</button>
       <button class="btn ghost small" id="resendAll">Отправить всю историю заново</button>
     </details>
-    <div class="foot">Трекер v4 · сделано с Аней</div>
+    <div class="foot">Трекер v4.1 · сделано с Аней</div>
   </section>
 </div>
 
@@ -367,6 +370,18 @@ const BASE_EX = [
   {id:"core",       name:"Пресс (на тренажёре)",              target:"3 подхода", sets:3},
   {id:"arms",       name:"Руки: бицепс + трицепс",            target:"2 × 12",    sets:2, optional:true, video:"https://www.youtube.com/watch?v=gi3lslo1hoI"},
 ];
+
+/* ===== цели на следующую тренировку (обновляет Аня) ===== */
+const GOALS_DATE = "после 20 дек";
+const GOALS = {
+  legpress:  "42 кг × 12 (40×15 стало легко)",
+  latpull:   "22 кг × 12 (20×15 стало легко)",
+  row:       "25 кг, добрать 12 повторов во всех трёх",
+  chestpress:"вернуть: 25 кг × 12",
+  legcurl:   "25 кг × 12, держим",
+  shoulder:  "30 кг, держим",
+  glute:     "3 × 12",
+};
 
 const SEED = {
   v:4, exercises:BASE_EX.map(e=>({...e})),
@@ -524,6 +539,7 @@ function renderGym(){
       <h2>${esc(ex.name)}${ex.isNew||ex.custom?'<span class="chip new">новое</span>':""}<span class="chip ${ex.optional?"opt":""}">${esc(ex.target||(ex.sets+" подх."))}</span>
         <span class="exbtns">${vid}<button class="ib skip ${skipToday.has(ex.id)?"on":""}" data-skip="${ex.id}">${skipToday.has(ex.id)?"Пропуск ✓":"Пропуск"}</button><button class="ib" data-hide="${ex.id}" title="Скрыть из списка">✕</button></span></h2>
       <div class="hint">${hp.length?hp.join(" · "):"Впиши вес и повторы"}</div>
+      ${GOALS[ex.id]?`<div class="goal">🎯 Сегодня: <b>${esc(GOALS[ex.id])}</b></div>`:""}
       ${ex.tip?`<div class="tip">💡 ${esc(ex.tip)}</div>`:""}
       <div data-rows="${ex.id}">${rows}</div>
       <button class="addset" data-addset="${ex.id}">＋ подход</button>
@@ -588,6 +604,9 @@ async function saveGym(mode){
   // строки без веса и повторов не храним
   Object.keys(data).forEach(id=>{ data[id]=data[id].filter(x=>x[0]!==""||x[1]!==""); if(!data[id].length) delete data[id]; });
   if(!Object.keys(data).length && !skipped.length){ toast("Впиши хотя бы одно упражнение"); return; }
+  const odd=[]; Object.keys(data).forEach(id=>data[id].forEach((x,i)=>{ const k=num(x[0]), r=num(x[1]);
+    if((r!=null&&r>30)||(k!=null&&k>150)) odd.push(`${exName(id)}, подход ${i+1}: ${x[0]||"—"} кг × ${x[1]||"—"}`); }));
+  if(odd.length && !confirm("Проверь, нет ли опечатки:\n\n"+odd.join("\n")+"\n\nОК — сохранить так, Отмена — исправить")) return;
   const s={id:Date.now(),type:"gym",date:val("gymDate")||todayISO(),data,skipped,machines,
     warm:val("gymWarm"),warmHow:val("gymWarmHow"),stretch:document.getElementById("gymStretch").checked,
     feel,note:val("gymNote"),photos:gymPhotos.map(p=>p.id)};
@@ -679,7 +698,15 @@ async function renderHist(){
   box.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ if(confirm("Удалить эту запись?")){ const id=+b.dataset.del;
     DB.history=DB.history.filter(x=>x.id!==id); persist(); await enqueueDelete(id,"entry"); renderHist(); renderStats(); afterChange(); } });
 }
+function renderNudge(){
+  const el=document.getElementById("cardioNudge"); const c=DB.history.filter(s=>s.type!=="gym");
+  const last=c.length?c[c.length-1].date:null;
+  const days=last?Math.floor((new Date(todayISO())-new Date(last))/86400000):null;
+  if(days!=null&&days<=7){ el.style.display="none"; return; }
+  el.style.display=""; el.innerHTML=`🚶 Кардио ${days==null?"ещё не записано":`не записано уже <b>${days} дн.</b>`}. Дорожка 25–30 мин или шаги за день — запиши во вкладке «Кардио».`;
+}
 function renderStats(){
+  renderNudge();
   document.getElementById("stGym").textContent=DB.history.filter(s=>s.type==="gym").length;
   document.getElementById("stCardio").textContent=DB.history.filter(s=>s.type!=="gym").length;
 }
@@ -783,6 +810,10 @@ setInterval(async()=>{ try{ if((await qAll()).length) syncNow(false); }catch(e){
 (async function init(){
   ["gymDate","cardioDate","mDate"].forEach(id=>document.getElementById(id).value=todayISO());
   document.getElementById("syncUrl").value=localStorage.getItem("mamaSyncUrl")||"";
+  let fixed=null; // разовая правка опечатки 20 дек: 40×153 → 40×15
+  if(!DB.fix20dec){ const e=DB.history.find(x=>x.id===1797777814855);
+    if(e&&e.data&&e.data.legpress&&e.data.legpress[2]&&e.data.legpress[2][1]==="153"){ e.data.legpress[2][1]="15"; fixed=e; }
+    DB.fix20dec=true; }
   persist();
   renderAll();
   try{ await metaSet("url",await getUrl()); await metaSet("token",SYNC_TOKEN); }catch(e){}
@@ -791,6 +822,7 @@ setInterval(async()=>{ try{ if((await qAll()).length) syncNow(false); }catch(e){
     navigator.serviceWorker.addEventListener("message",e=>{ if(e.data&&e.data.type==="synced"){ renderSyncBar(); renderHist(); } });
   }
   await maybeUploadAll();
+  if(fixed) await enqueueEntry(fixed);
   syncNow(false);
 })();
 </script>

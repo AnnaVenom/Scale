@@ -1,6 +1,6 @@
 /* Трекер мамы v4 — service worker: офлайн и фоновая отправка */
 "use strict";
-const CACHE = "mama-v4-4";
+const CACHE = "mama-v4-5";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./row.jpg"];
 
 self.addEventListener("install", e => {
